@@ -89,4 +89,50 @@ router.get('/list{/:page}', async (req: Request, res: Response) => {
     }
 });
 
+// 書籍詳細
+router.get('/detail{/:isbn}', async (req: Request, res: Response) => {
+    try {
+        const isbnParam = req.params.isbn;
+
+        if (!isbnParam) {
+            return res.status(400).json({ message: 'ISBNを指定してください' });
+        }
+
+        // ISBNをNumberに変換
+        const isbnBigInt = Number(isbnParam);
+
+        // データベースから書籍を取得
+        const book = await prisma.book.findFirst({
+            where: { isbn: BigInt(isbnBigInt), is_deleted: false },
+            include: { author: true, publisher: true },
+        })
+
+        if (!book) {
+        return  res.status(404).json({ message: '書籍が見つかりません' });
+    }
+        // 出版年月を 'YYYY-MM' 形式の文字列に整形
+        const year = book.publication_year;
+        const month = String(book.publication_month).padStart(2, '0');
+        const publicationYearMonth = `${year}-${month}`;
+
+        // レスポンスの形式に整形
+        const response = {
+            isbn: Number(book.isbn), // BigIntをNumberに変換
+            title: book.title,
+            author: {
+                name: book.author ? book.author.name : '不明な著者',
+            },
+            publisher: {
+                name: book.publisher ? book.publisher.name : '不明な出版社',
+            },
+            publication_year_month: publicationYearMonth,
+        };
+
+        res.status(200).json(response);
+            }catch (error) {
+        console.error('書籍詳細取得エラー:', error);
+        res.status(500).json({ message: '書籍詳細の取得に失敗しました' });
+    }
+});
+
 export default router;
