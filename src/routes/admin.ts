@@ -1,0 +1,137 @@
+import { Router, Request, Response, NextFunction } from 'express';
+import prisma from '../lib/prisma.js';
+
+/*
+    管理者用ルーター
+ */
+
+const router = Router();
+
+// 著者名登録
+router.post('/author', async (req: Request, res: Response, next: NextFunction) => {
+    const { name } = req.body;
+
+    if (!name) {
+        return res.status(400).json({ error: '著者名を指定してください。' });
+    }
+
+    try {
+        // 既に存在する著者名か確認
+        const existingAuthor = await prisma.author.findFirst({
+            where: { name },
+        });
+        if (existingAuthor) {
+            return res.status(400).json({ error: '既に存在する著者名です。' });
+        }
+
+        // 新しい著者名を登録
+        const newAuthor = await prisma.author.create({
+            data: { name },
+        });
+        res.status(200).json({id: newAuthor.id, name: newAuthor.name});
+
+    } catch (error) {
+        console.error('著者登録エラー:', error);
+        return res.status(400).json({message: '著者登録に失敗しました。'} );
+    }
+});
+
+// 出版社名登録
+router.post('/publisher' , async (req: Request, res: Response, next: NextFunction) => {
+    const { name } = req.body;
+
+    if (!name) {
+        return res.status(400).json({ error: '出版社名を指定してください。' });
+    }
+    try {
+        // 既に存在する出版社名か確認
+        const existingPublisher = await prisma.publisher.findFirst({
+            where: { name },
+        });
+        if (existingPublisher) {
+            return res.status(400).json({ error: '既に存在する出版社名です。' });
+        }
+
+        // 新しい出版社名を登録
+        const newPublisher = await prisma.publisher.create({
+            data: { name },
+        });
+        res.status(200).json({id: newPublisher.id, name: newPublisher.name});
+    } catch (error) {
+        console.error('出版社登録エラー:', error);
+        return res.status(400).json({message: '出版社登録に失敗しました。'} );
+    }
+});
+
+// 書籍登録
+router.post('/book', async (req: Request, res: Response, next: NextFunction) => {
+
+    const { isbn, title, author_id, publisher_id, publication_year , publication_month } = req.body;
+
+    if (!isbn || !title || !author_id || !publisher_id || !publication_year || !publication_month) {
+        return res.status(400).json({ error: '必要な書籍情報をすべて指定してください。' });
+    }
+
+    // ISBNを文字列に変換
+    const isbnBigInt = BigInt(isbn);
+    try {
+        // 既に存在するISBNか確認
+        const existingBook = await prisma.book.findFirst({
+            where: { isbn: isbnBigInt }
+        });
+        if (existingBook) {
+            return res.status(400).json({ error: '既に存在するISBNです。' });
+        }
+
+        // 新しい書籍を登録
+        const newBook = await prisma.book.create({
+            data: {
+                isbn: isbnBigInt,
+                title: String(title),
+                author_id: String(author_id),
+                publisher_id: String(publisher_id),
+                publication_year: Number(publication_year),
+                publication_month: Number(publication_month)
+            },
+        });
+        res.status(200).json({message: '書籍登録が成功しました。'});
+    }
+    catch (error) {
+        console.error('書籍登録エラー:', error);
+        return res.status(400).json({message: '書籍登録に失敗しました。'} );
+    }
+})
+
+// 書籍更新
+router.put('/book', async (req: Request, res: Response, next: NextFunction) => {
+    const { isbn, title, author_id, publisher_id, publication_year , publication_month } = req.body;
+
+    if (!isbn || !title || !author_id || !publisher_id || !publication_year || !publication_month) {
+        return res.status(400).json({ error: '必要な書籍情報をすべて指定してください。' });
+    }
+
+    // ISBNを文字列に変換
+    const isbnBigInt = BigInt(isbn);
+
+    try {
+        // 書籍情報を更新
+        const updatedBook = await prisma.book.update({
+            where: { isbn: isbnBigInt },
+            data: {
+                isbn: isbnBigInt,
+                title: String(title),
+                author_id: String(author_id),
+                publisher_id: String(publisher_id),
+                publication_year: Number(publication_year),
+                publication_month: Number(publication_month)
+            },
+        });
+        res.status(200).json({message: '書籍情報の更新が成功しました。'});
+    }
+    catch (error) {
+        console.error('書籍情報更新エラー:', error);
+        return res.status(400).json({message: '書籍情報の更新に失敗しました。'} );
+    }
+})
+
+export default router
