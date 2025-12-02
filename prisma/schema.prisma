@@ -1,0 +1,92 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 著者
+model Author {
+  id         String  @id @default(dbgenerated("gen_random_uuid()")) @db.VarChar(36) // 主キー
+  name       String  @db.VarChar(128) // 著者名
+  is_deleted Boolean @default(false) // 論理削除フラグ
+
+  // 関連する本
+  books Book[]
+
+  @@map("author")
+}
+
+// 出版社
+model Publisher {
+  id         String  @id @default(dbgenerated("gen_random_uuid()")) @db.VarChar(36) // 主キー
+  name       String  @db.VarChar(128) // 出版社名
+  is_deleted Boolean @default(false) // 論理削除フラグ
+
+  // 関連する本
+  books Book[]
+
+  @@map("publisher")
+}
+
+// 利用者
+model User {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.VarChar(36) // 主キー
+  email      String   @unique @db.VarChar(254) // メールアドレス
+  name       String   @db.VarChar(512) // 名前
+  password   String   @db.VarChar(256) // パスワードハッシュ
+  is_admin   Boolean  @default(false) // 管理者フラグ
+  created_at DateTime @default(now()) // 登録日
+  updated_at DateTime @updatedAt // 更新日
+  is_deleted Boolean  @default(false) // 論理削除フラグ
+
+  // 関連する貸出履歴
+  rental_logs RentalLog[]
+
+  @@map("user")
+}
+
+// 書籍
+model Book {
+  isbn              BigInt  @id @db.BigInt // 主キー(ISBN)
+  title             String  @db.VarChar(512) // 書籍名
+  author_id         String  @db.VarChar(36) // 著者ID
+  publisher_id      String  @db.VarChar(36) // 出版社名
+  publication_year  Int     @db.Integer // 出版年
+  publication_month Int     @db.SmallInt // 出版月(1-12)
+  is_deleted        Boolean @default(false) // 論理削除フラグ
+
+  // 関連する著者と出版社
+  author    Author    @relation(fields: [author_id], references: [id])
+  publisher Publisher @relation(fields: [publisher_id], references: [id])
+
+  // 関連する貸出履歴
+  rental_logs RentalLog[]
+
+  @@map("book")
+}
+
+// 貸出履歴
+model RentalLog {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.VarChar(36) // 主キー
+  book_isbn     BigInt    @db.BigInt // 書籍ID
+  user_id       String    @db.VarChar(36) // 利用者ID
+  checkout_date DateTime // 貸出日
+  due_date      DateTime // 返却期限
+  returned_date DateTime? // 返却日(未返却の場合はNULL)
+
+  // 関連する書籍と利用者
+  book Book @relation(fields: [book_isbn], references: [isbn])
+  user User @relation(fields: [user_id], references: [id])
+
+  @@map("rental_log")
+}

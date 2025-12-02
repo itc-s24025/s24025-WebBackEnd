@@ -135,4 +135,52 @@ router.get('/detail{/:isbn}', async (req: Request, res: Response) => {
     }
 });
 
+// 書籍貸出
+router.post('/rental', async (req: Request, res: Response) => {
+    try {
+        const { isbn } = req.body;
+        const loginUserId: string = req.user?.id as string;
+
+        if (!isbn) {
+            return res.status(400).json({ message: 'ISBNを指定してください' });
+        }
+
+        const isbnBigInt = BigInt(String(isbn));
+
+        const book = await prisma.book.findFirst({
+            where: { isbn: BigInt(isbn), is_deleted: false },
+        });
+
+
+        if (!book) {
+            return res.status(404).json({ message: '書籍が見つかりません' });
+        }
+
+        // 未返却の貸出履歴があるかを確認（returned_date が NULL のもの）
+        const activeRental = await prisma.rentalLog.findFirst({
+            where: { book_isbn: isbnBigInt, returned_date: null },
+        });
+
+        if (activeRental) {
+            return res.status(400).json({ message: 'この書籍は既に貸出中です' });
+        }
+
+        // 新しい貸出履歴を作成（例: 返却期限を14日後に設定）
+        const now = new Date();
+        const dueDate = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+
+        await prisma.rentalLog.create({
+            data: {
+                book_isbn: isbnBigInt,
+                checkout_date: now,
+                due_date: dueDate,
+user_id:     loginUserId  },
+        });
+        res.status(200).json({ message: '書籍の貸出が完了しました' });
+} catch (error) {
+    console.error('書籍貸出エラー:', error);
+    res.status(500).json({ message: '書籍の貸出に失敗しました' });
+}
+});
+
 export default router;
