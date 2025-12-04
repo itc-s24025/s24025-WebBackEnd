@@ -138,49 +138,69 @@ router.get('/detail{/:isbn}', async (req: Request, res: Response) => {
 // 書籍貸出
 router.post('/rental', async (req: Request, res: Response) => {
     try {
-        const { isbn } = req.body;
-        const loginUserId: string = req.user?.id as string;
+        const {isbn} = req.body;
 
+        // 認証チェック - ユーザーがログインしていない場合は401を返す
+        if (!req.user || !req.user.id) {
+            return res.status(401).json({message: 'ログインが必要です'});
+        }
+
+        const loginUserId: string = req.user.id;
+
+        // パラメータ名が仕様に合わせて 'book_id' で来るなら 'isbn' を 'book_id' に変える必要があるが、
+        // 今回はコードの変数名 'isbn' をそのまま使うとして進めるぜ。
         if (!isbn) {
-            return res.status(400).json({ message: 'ISBNを指定してください' });
+            // 仕様では book_id だが、ここでは400エラーで処理
+            return res.status(400).json({message: 'ISBNを指定してください'});
         }
 
         const isbnBigInt = BigInt(String(isbn));
 
+        // 書籍の存在確認
         const book = await prisma.book.findFirst({
-            where: { isbn: BigInt(isbn), is_deleted: false },
+            where: {isbn: isbnBigInt, is_deleted: false},
         });
 
-
+        // 🚨 404のメッセージを仕様に合わせる
         if (!book) {
-            return res.status(404).json({ message: '書籍が見つかりません' });
+            return res.status(404).json({message: '書籍が存在しません'});
         }
 
-        // 未返却の貸出履歴があるかを確認（returned_date が NULL のもの）
+        // 未返却の貸出履歴があるかを確認
         const activeRental = await prisma.rentalLog.findFirst({
             where: { book_isbn: isbnBigInt, returned_date: null },
         });
 
+        // 🚨 409のステータスとメッセージを仕様に合わせる
         if (activeRental) {
-            return res.status(400).json({ message: 'この書籍は既に貸出中です' });
+            return res.status(409).json({message: '既に貸出中です'});
         }
 
-        // 新しい貸出履歴を作成（例: 返却期限を14日後に設定）
+        // 新しい貸出履歴を作成
         const now = new Date();
-        const dueDate = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+        // 🚨 返却期限を仕様に合わせて7日後に設定
+        const DUE_DAYS = 7;
+        const dueDate = new Date(now.getTime() + DUE_DAYS * 24 * 60 * 60 * 1000);
 
-        await prisma.rentalLog.create({
+        const newRental = await prisma.rentalLog.create({ // 作成したレコードを変数に格納
             data: {
                 book_isbn: isbnBigInt,
                 checkout_date: now,
                 due_date: dueDate,
-user_id:     loginUserId  },
+                user_id: loginUserId,
+            },
         });
-        res.status(200).json({ message: '書籍の貸出が完了しました' });
-} catch (error) {
-    console.error('書籍貸出エラー:', error);
-    res.status(500).json({ message: '書籍の貸出に失敗しました' });
-}
+
+        // 🚨 200レスポンスを仕様に合わせて整形
+        res.status(200).json({
+            id: newRental.id, // 作成された貸出ID (Prismaが自動生成)
+            checkout_date: newRental.checkout_date,
+            due_date: newRental.due_date,
+        });
+    } catch (error) {
+        console.error('書籍貸出エラー:', error);
+        res.status(500).json({ message: '書籍の貸出に失敗しました' });
+    }
 });
 
 export default router;
