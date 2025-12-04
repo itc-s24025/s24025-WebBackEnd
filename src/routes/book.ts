@@ -203,4 +203,59 @@ router.post('/rental', async (req: Request, res: Response) => {
     }
 });
 
+// 書籍返却
+router.put('/return', async (req: Request, res: Response) => {
+    try {
+        const { id } = req.body;
+
+        // 認証チェック
+        if (!req.user || !req.user.id) {
+            return res.status(401).json({ message: 'ログインが必要です' });
+        }
+
+        const loginUserId: string = req.user.id;
+
+        // 貸出IDのチェック
+        if (!id) {
+            return res.status(400).json({ message: '貸出IDを指定してください' });
+        }
+
+        // 貸出記録を取得
+        const rentalLog = await prisma.rentalLog.findUnique({
+            where: { id: id },
+        });
+
+        // 貸出記録が存在しない場合
+        if (!rentalLog) {
+            return res.status(404).json({ message: '存在しない貸出記録です' });
+        }
+
+        // 他のユーザーの貸出書籍の場合
+        if (rentalLog.user_id !== loginUserId) {
+            return res.status(403).json({ message: '他のユーザの貸出書籍です' });
+        }
+
+        // 既に返却済みの場合
+        if (rentalLog.returned_date !== null) {
+            return res.status(400).json({ message: '既に返却済みです' });
+        }
+
+        // 返却日を現在日時で更新
+        const now = new Date();
+        const updatedRentalLog = await prisma.rentalLog.update({
+            where: { id: id },
+            data: { returned_date: now },
+        });
+
+        // レスポンス
+        res.status(200).json({
+            id: updatedRentalLog.id,
+            returned_date: updatedRentalLog.returned_date,
+        });
+
+    } catch (error) {
+        console.error('書籍返却エラー:', error);
+        res.status(500).json({ message: '書籍の返却に失敗しました' });
+    }
+});
 export default router;
