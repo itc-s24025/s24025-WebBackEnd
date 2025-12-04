@@ -64,4 +64,50 @@ router.post('/login', async (req, res, next) => {
         });
     })(req, res, next);
 })
+
+// 借り出し記録
+router.get('/history', async (req: Request, res: Response) => {
+    try {
+        // 認証チェック
+        if (!req.user || !req.user.id) {
+            return res.status(401).json({ message: 'ログインが必要です' });
+        }
+
+        const loginUserId: string = req.user.id;
+
+        // ログインユーザーの貸出履歴を取得（貸出日の新しい順）
+        const rentalLogs = await prisma.rentalLog.findMany({
+            where: {
+                user_id: loginUserId,
+            },
+            include: {
+                book: true, // 書籍情報を含める
+            },
+            orderBy: {
+                checkout_date: 'desc', // 貸出日の降順（新しい順）
+            },
+        });
+
+        // レスポンスの形式に整形
+        const formattedHistory = rentalLogs.map(log => ({
+            id: log.id,
+            book: {
+                isbn: Number(log.book.isbn), // BigIntをNumberに変換
+                name: log.book.title, // titleをnameとして返す
+            },
+            checkout_date: log.checkout_date,
+            due_date: log.due_date,
+            returned_date: log.returned_date,
+        }));
+
+        // レスポンス
+        res.status(200).json({
+            history: formattedHistory,
+        });
+
+    } catch (error) {
+        console.error('借り出し記録取得エラー:', error);
+        res.status(500).json({ message: '借り出し記録の取得に失敗しました' });
+    }
+});
 export default router
