@@ -127,6 +127,28 @@ router.put('/publisher', async (req: Request, res: Response, next: NextFunction)
     }
 });
 
+// 出版社名削除
+router.delete('/publisher', async (req: Request, res: Response, next: NextFunction) => {
+    const { id } = req.body;
+
+    if (!id) {
+        return res.status(400).json({ error: '出版社IDを指定してください。' });
+    }
+
+    try {
+        // 出版社名を削除
+        await prisma.publisher.update({
+            where: { id: String(id) },
+            data: { is_deleted: true },
+        });
+        res.status(200).json({message: '出版社名の削除が成功しました。'});
+    } catch (error) {
+        console.error('出版社名削除エラー:', error);
+        return res.status(400).json({message: '出版社名の削除に失敗しました。'});
+    }
+});
+
+
 // 書籍登録
 router.post('/book', async (req: Request, res: Response, next: NextFunction) => {
 
