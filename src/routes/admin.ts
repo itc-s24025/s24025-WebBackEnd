@@ -58,6 +58,26 @@ router.put('/author', async (req: Request, res: Response, next: NextFunction) =>
     }
 });
 
+// 著者名削除
+router.delete('/author', async (req: Request, res: Response, next: NextFunction) => {
+    const { id } = req.body;
+
+    if (!id) {
+        return res.status(400).json({ error: '著者IDを指定してください。' });
+    }
+
+    try {
+        // 著者名を削除
+        await prisma.author.delete({
+            where: { id: String(id) },
+        });
+        res.status(200).json({message: '著者名の削除が成功しました。'});
+
+    } catch (error) {
+        console.error('著者名削除エラー:', error);
+        return res.status(400).json({message: '著者名の削除に失敗しました。'});
+    }
+});
 
 // 出版社名登録
 router.post('/publisher' , async (req: Request, res: Response, next: NextFunction) => {
