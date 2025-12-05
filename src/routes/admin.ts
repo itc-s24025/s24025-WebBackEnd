@@ -36,6 +36,29 @@ router.post('/author', async (req: Request, res: Response, next: NextFunction) =
     }
 });
 
+// 著者名更新
+router.put('/author', async (req: Request, res: Response, next: NextFunction) => {
+    const { id, name } = req.body;
+
+    if (!id || !name) {
+        return res.status(400).json({ error: '著者IDと著者名を指定してください。' });
+    }
+
+    try {
+        // 著者名を更新
+        const updatedAuthor = await prisma.author.update({
+            where: { id: String(id) },
+            data: { name },
+        });
+        res.status(200).json({id: updatedAuthor.id, name: updatedAuthor.name});
+
+    } catch (error) {
+        console.error('著者名更新エラー:', error);
+        return res.status(400).json({message: '著者名の更新に失敗しました。'} );
+    }
+});
+
+
 // 出版社名登録
 router.post('/publisher' , async (req: Request, res: Response, next: NextFunction) => {
     const { name } = req.body;

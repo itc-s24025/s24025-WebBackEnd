@@ -110,4 +110,5 @@ router.get('/history', async (req: Request, res: Response) => {
         res.status(500).json({ message: '借り出し記録の取得に失敗しました' });
     }
 });
+
 export default router
