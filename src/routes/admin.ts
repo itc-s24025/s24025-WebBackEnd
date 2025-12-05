@@ -106,6 +106,27 @@ router.post('/publisher' , async (req: Request, res: Response, next: NextFunctio
     }
 });
 
+// 出版社名更新
+router.put('/publisher', async (req: Request, res: Response, next: NextFunction) => {
+    const { id, name } = req.body;
+
+    if (!id || !name) {
+        return res.status(400).json({ error: '出版社IDと出版社名を指定してください。' });
+    }
+
+    try {
+        // 出版社名を更新
+        const updatedPublisher = await prisma.publisher.update({
+            where: { id: String(id) },
+            data: { name },
+        });
+        res.status(200).json({id: updatedPublisher.id, name: updatedPublisher.name});
+    } catch (error) {
+        console.error('出版社名更新エラー:', error);
+        return res.status(400).json({message: '出版社名の更新に失敗しました。'} );
+    }
+});
+
 // 書籍登録
 router.post('/book', async (req: Request, res: Response, next: NextFunction) => {
 
