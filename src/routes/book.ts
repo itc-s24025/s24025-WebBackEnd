@@ -258,4 +258,5 @@ router.put('/return', async (req: Request, res: Response) => {
         res.status(500).json({ message: '書籍の返却に失敗しました' });
     }
 });
+
 export default router;

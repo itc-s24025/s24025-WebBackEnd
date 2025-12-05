@@ -148,7 +148,6 @@ router.delete('/publisher', async (req: Request, res: Response, next: NextFuncti
     }
 });
 
-
 // 書籍登録
 router.post('/book', async (req: Request, res: Response, next: NextFunction) => {
 
@@ -219,5 +218,29 @@ router.put('/book', async (req: Request, res: Response, next: NextFunction) => {
         return res.status(400).json({message: '書籍情報の更新に失敗しました。'} );
     }
 })
+
+// 書籍削除
+router.delete('/book', async (req: Request, res: Response, next: NextFunction) => {
+    const { isbn } = req.body;
+
+    if (!isbn) {
+        return res.status(400).json({ error: 'ISBNを指定してください。' });
+    }
+
+    // ISBNを文字列に変換
+    const isbnBigInt = BigInt(isbn);
+
+    try {
+        // 書籍を削除
+        await prisma.book.update({
+            where: { isbn: isbnBigInt },
+            data: { is_deleted: true },
+        });
+        res.status(200).json({message: '書籍の削除が成功しました。'});
+    } catch (error) {
+        console.error('書籍削除エラー:', error);
+        return res.status(400).json({message: '書籍の削除に失敗しました。'});
+    }
+});
 
 export default router
